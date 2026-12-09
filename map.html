@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Карта давки — QalaFlow</title>
+<script>try{var t=localStorage.getItem('qf_theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="assets/style.css">
+<style>
+body{overflow:hidden}
+.app{display:grid; grid-template-columns:420px minmax(0,1fr); height:calc(100dvh - var(--hh))}
+.side{background:var(--card); border-right:1px solid var(--line); overflow:auto; padding:0 22px 28px; display:grid; gap:20px; align-content:start}
+.side-top{margin:0 -22px; padding:24px 22px 22px; background:var(--grad); color:#fff; display:grid; gap:8px}
+.side-top p{color:rgba(255,255,255,.9)}
+.statusbox{border:2px solid transparent}
+#map{height:100%; width:100%; background:var(--map-bg)}
+.stopname{font:600 24px/1.15 var(--f-d); letter-spacing:-.02em; margin-top:6px}
+.statusbox{display:grid; grid-template-columns:auto minmax(0,1fr); gap:12px; align-items:center; background:var(--soft); border-radius:14px; padding:14px 16px}
+.statusbox .big{font:700 30px/1 var(--f-d); letter-spacing:-.03em}
+.form{display:grid; gap:12px; border-top:1px solid var(--line); padding-top:18px}
+.routein{display:flex; align-items:center; gap:10px}
+.routein input{width:100px; font-weight:700; font-size:18px; text-align:center}
+.two{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+.two .btn:last-child:nth-child(odd){grid-column:1/-1}
+.routes{list-style:none; margin:10px 0 0; padding:0; display:grid; gap:8px}
+.routes li{display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:14px}
+@media (max-width: 860px){
+  body{overflow:auto}
+  .app{grid-template-columns:1fr; height:auto}
+  .mapcell{order:-1; height:50dvh; position:sticky; top:var(--hh); z-index:1}
+  .side{border-right:0; border-top:1px solid var(--line); overflow:visible; position:relative; z-index:2}
+}
+</style>
+</head>
+<body>
+<header id="site-head"></header>
+<div class="app">
+  <aside class="side">
+    <div class="side-top">
+      <h1 class="h2" style="font-size:26px">Карта давки</h1>
+      <p class="muted small">Серые точки — 1107 реальных остановок Астаны. Цветные — отметки пассажиров за последние 30 минут: красные и жёлтые — давка, зелёные — есть места.</p>
+    </div>
+    <div class="search"><input class="input" id="q" type="search" placeholder="Найти остановку по названию" autocomplete="off" aria-label="Найти остановку"></div>
+    <button class="btn light" id="nearMe" type="button">Найти остановку рядом со мной</button>
+    <p class="msg err" id="geoErr" role="status" style="min-height:0"></p>
+    <p class="note hidden" id="offline">Сервер отметок недоступен: отметки сохраняются только на этом устройстве.</p>
+
+    <section id="noStop" class="stack">
+      <p class="label">Давка за последние 30 минут</p>
+      <ul class="list" id="hot"></ul>
+      <p class="muted" id="hotEmpty">Пока никто не отметил давку. Выберите свою остановку на карте и отметьте, если не смогли сесть.</p>
+    </section>
+
+    <section id="stopCard" class="stack hidden" style="gap:16px">
+      <div>
+        <div class="row" style="justify-content:space-between"><p class="label">Остановка</p><button class="star" id="fav" type="button" aria-pressed="false">В мои остановки</button></div>
+        <h2 class="stopname" id="sName"></h2>
+        <p class="muted small" id="sMeta" style="margin-top:4px"></p>
+      </div>
+      <div class="statusbox">
+        <span class="big" id="sScore">0</span>
+        <div><div id="sPill"></div><p class="muted small" id="sCounts" style="margin-top:4px"></p></div>
+      </div>
+      <ul class="routes" id="sRoutes"></ul>
+
+      <div class="form">
+        <p class="label">Отметить сейчас</p>
+        <div class="routein">
+          <label for="route" style="font-weight:600">Автобус №</label>
+          <input class="input" id="route" inputmode="numeric" maxlength="4" placeholder="12" autocomplete="off">
+        </div>
+        <div class="chips" id="chips"></div>
+        <div class="two">
+          <button class="btn red" id="bRefused" type="button">Не влез в автобус</button>
+          <button class="btn amber" id="bWait" type="button">Жду больше 25 мин</button>
+          <button class="btn" id="bFree" type="button">Сел, есть места</button>
+        </div>
+        <p class="msg" id="msg" role="status"></p>
+      </div>
+
+      <div class="stack" style="gap:8px; border-top:1px solid var(--line); padding-top:18px">
+        <p class="label" id="fcTitle">Прогноз на сегодня</p>
+        <div id="fc"></div>
+      </div>
+
+      <div class="stack" style="gap:6px">
+        <p class="label">Соседние остановки, до 7 минут пешком</p>
+        <ul class="list" id="near"></ul>
+        <p class="muted small hidden" id="nearEmpty">Других остановок поблизости нет.</p>
+        <a class="btn light" id="toRoute" href="route.html" style="margin-top:6px">Подобрать остановку без давки</a>
+      </div>
+    </section>
+  </aside>
+  <div class="mapcell"><div id="map" role="application" aria-label="Карта остановок Астаны"></div></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="assets/i18n-kk.js"></script>
+<script src="assets/i18n.js"></script>
+<script src="assets/common.js"></script>
+<script>
+(function(){
+  var $ = QF.$, D = null, reports = [], sel = null, me = null, picked = '';
+  var map = QF.map('map'); QF.legend(map);
+  if(/quick/.test(location.hash)) document.body.classList.add('quick');
+  var hotLayer = L.layerGroup().addTo(map), ring = null, meDot = null;
+
+  function half(){ return QF.stats(QF.inWindow(reports, 30)); }
+  function drawHot(){
+    hotLayer.clearLayers(); var st = half();
+    Object.keys(st).forEach(function(id){ var s = D.byId[id]; if(!s) return;
+      QF.hotMarker(s, st[id]).bindTooltip(QF.esc(QF.stopName(s)) + ': ' + QF.countText(st[id])).on('click', function(){ select(s); }).addTo(hotLayer); });
+  }
+  function row(s, x, right){
+    return '<li><button class="item" type="button" data-id="' + s.id + '"><span><b>' + QF.esc(QF.stopName(s)) + '</b><span class="sub">' + QF.countText(x) + '</span></span><span class="r">' + right + '</span></button></li>';
+  }
+  function renderHot(){
+    var st = half(), ids = Object.keys(st).filter(function(id){ return D.byId[id]; }).sort(function(a, b){ return QF.score(st[b]) - QF.score(st[a]); }).slice(0, 8);
+    $('hot').innerHTML = ids.map(function(id){ return row(D.byId[id], st[id], QF.pill(st[id])); }).join('');
+    $('hotEmpty').classList.toggle('hidden', ids.length > 0);
+  }
+  function renderStop(){
+    $('noStop').classList.toggle('hidden', !!sel); $('stopCard').classList.toggle('hidden', !sel);
+    if(!sel) return;
+    var x = half()[sel.id];
+    $('sName').textContent = QF.stopName(sel);
+    var meta = [];
+    if(me) meta.push(QF.walkMin(QF.dist(me, sel)) + ' мин пешком от вас');
+    if(sel.refs.length) meta.push('маршруты по данным OSM: ' + sel.refs.join(', '));
+    $('sMeta').textContent = meta.join(' · ');
+    $('sScore').textContent = x ? x.refused + x.wait : 0;
+    $('sPill').innerHTML = QF.pill(x);
+    $('sCounts').textContent = x ? x.refused + ' не влезли, ' + x.wait + ' ждут больше 25 минут · последняя ' + QF.ago(x.last) : 'За 30 минут здесь никто не отмечал проблем';
+    var rs = x ? Object.keys(x.routes).sort(function(a, b){ return x.routes[b].refused - x.routes[a].refused; }) : [];
+    $('sRoutes').innerHTML = rs.map(function(r){ var q = x.routes[r]; return '<li><span class="plate">' + QF.esc(r) + '</span><span>' + q.refused + ' не влезли' + (q.wait ? ' · ' + q.wait + ' ждут' : '') + '</span></li>'; }).join('');
+    var known = {}; sel.refs.forEach(function(r){ known[r] = 1; });
+    reports.forEach(function(r){ if(r.stop === sel.id && r.route) known[r.route] = 1; });
+    $('chips').innerHTML = Object.keys(known).sort(function(a, b){ return parseInt(a, 10) - parseInt(b, 10); }).slice(0, 14)
+      .map(function(r){ return '<button type="button" aria-pressed="' + (r === picked) + '" data-r="' + QF.esc(r) + '">' + QF.esc(r) + '</button>'; }).join('');
+    var st = half();
+    var near = QF.nearest(D.list.filter(function(s){ return s !== sel; }), sel, 30, 520)
+      .sort(function(a, b){ return (QF.score(st[a.s.id]) - QF.score(st[b.s.id])) || (a.d - b.d); }).slice(0, 6);
+    $('near').innerHTML = near.map(function(o){ return row(o.s, st[o.s.id], QF.walkMin(o.d) + ' мин'); }).join('');
+    $('nearEmpty').classList.toggle('hidden', near.length > 0);
+    $('toRoute').href = 'route.html#from=' + sel.id;
+    var f = QF.isFav(sel.id); $('fav').setAttribute('aria-pressed', f); $('fav').textContent = f ? 'В моих остановках' : 'В мои остановки';
+  }
+  var hist = {};
+  function renderForecast(){
+    if(!sel) return;
+    var list = hist[sel.id];
+    if(!list){ $('fc').innerHTML = '<p class="muted small">Загружаю историю отметок…</p>'; return; }
+    var fc = QF.forecast(list);
+    $('fcTitle').textContent = 'Прогноз на сегодня · ' + (fc.weekend ? 'выходные' : 'будни');
+    if(!fc.enough){
+      $('fc').innerHTML = '<p class="muted small">Для прогноза нужно хотя бы 5 отметок на этой остановке в ' + (fc.weekend ? 'выходные' : 'будни') + ', сейчас ' + fc.n + '. Каждая отметка делает прогноз точнее.</p>';
+      return;
+    }
+    $('fc').innerHTML = '<p><b>Сейчас ' + fc.nowText + '.</b> ' + QF.esc(fc.advice) + '</p>' + QF.forecastStrip(fc) +
+      '<p class="muted small">По ' + fc.n + ' отметкам за ' + fc.days + ' ' + (fc.weekend ? 'выходных дней' : 'будних дней') + '. Рамкой выделено текущее время.</p>';
+  }
+  function loadHistory(id){
+    QF.getHistory([id]).then(function(r){ hist[id] = r; if(sel && sel.id === id) renderForecast(); });
+  }
+  function renderAll(){ drawHot(); renderHot(); renderStop(); }
+
+  function select(s, fly){
+    sel = s; picked = ''; $('route').value = ''; $('msg').textContent = ''; $('msg').className = 'msg';
+    if(ring) map.removeLayer(ring);
+    ring = L.circleMarker([s.lat, s.lon], {radius:14, weight:3, color:'#13202A', fill:false, interactive:false}).addTo(map);
+    if(fly !== false) map.flyTo([s.lat, s.lon], Math.max(map.getZoom(), 16), {duration:.6});
+    history.replaceState(null, '', '#stop=' + s.id + (/quick/.test(location.hash) && fly === undefined ? '&quick' : ''));
+    renderStop(); renderForecast(); loadHistory(s.id);
+  }
+  function send(type){
+    var route = $('route').value.trim(), msg = $('msg');
+    if(type !== 'wait' && !route){ msg.className = 'msg err'; msg.textContent = type === 'free' ? 'Укажите номер автобуса, в котором были места.' : 'Укажите номер автобуса, в который не смогли сесть.'; $('route').focus(); return; }
+    if(route && !/^[0-9]{1,3}[А-Яа-яA-Za-z]?$/.test(route)){ msg.className = 'msg err'; msg.textContent = 'Номер маршрута: до трёх цифр, например 12 или 21А.'; return; }
+    QF.postReport({stop:sel.id, type:type, route:route}).then(function(item){
+      reports.push(item); if(hist[sel.id]) hist[sel.id].push(item); renderAll(); renderForecast();
+      msg.className = 'msg ok'; msg.textContent = 'Отметка отправлена в ' + QF.hhmm(item.t) + '. Спасибо!';
+    }).catch(function(e){ msg.className = 'msg err'; msg.textContent = e.message; });
+  }
+  function refresh(){ return QF.getReports(3).then(function(r){ reports = r; $('offline').classList.toggle('hidden', QF.online); renderAll(); }); }
+
+  $('bRefused').onclick = function(){ send('refused'); };
+  $('bWait').onclick = function(){ send('wait'); };
+  $('bFree').onclick = function(){ send('free'); };
+  $('fav').onclick = function(){ QF.toggleFav(sel.id); renderStop(); };
+  $('chips').onclick = function(e){ var b = e.target.closest('button'); if(!b) return; picked = b.dataset.r; $('route').value = picked;
+    Array.prototype.forEach.call(this.children, function(c){ c.setAttribute('aria-pressed', c === b); }); };
+  $('route').oninput = function(){ picked = ''; Array.prototype.forEach.call($('chips').children, function(c){ c.setAttribute('aria-pressed', 'false'); }); };
+  document.addEventListener('click', function(e){ var b = e.target.closest('.list button[data-id]'); if(b && D.byId[b.dataset.id]) select(D.byId[b.dataset.id]); });
+  $('nearMe').onclick = function(){
+    var b = this; b.disabled = true; b.textContent = 'Определяю…';
+    QF.locate().then(function(p){
+      me = p; b.disabled = false; b.textContent = 'Найти остановку рядом со мной'; $('geoErr').textContent = '';
+      if(meDot) map.removeLayer(meDot);
+      meDot = L.circleMarker([p.lat, p.lon], {radius:7, weight:3, color:'#fff', fillColor:'#2D6FA3', fillOpacity:1}).bindTooltip('Вы здесь').addTo(map);
+      var n = QF.nearest(D.list, p, 1)[0];
+      if(n && n.d < 3000) select(n.s); else map.flyTo([p.lat, p.lon], 15);
+    }).catch(function(e){ b.disabled = false; b.textContent = 'Найти остановку рядом со мной'; $('geoErr').textContent = e.message; });
+  };
+
+  QF.loadStops().then(function(d){
+    D = d;
+    d.list.forEach(function(s){
+      L.circleMarker([s.lat, s.lon], {radius:4, weight:1.5, color:'#fff', fillColor:'#4F5B63', fillOpacity:.9})
+        .bindTooltip(QF.esc(QF.stopName(s)), {direction:'top', offset:[0, -4]}).on('click', function(){ select(s, false); }).addTo(map);
+    });
+    QF.stopSearch($('q'), d.list, function(s){ select(s); }, function(){ return me; });
+    return refresh();
+  }).then(function(){
+    var m = /stop=(\d+)/.exec(location.hash);
+    if(m && D.byId[m[1]]){
+      select(D.byId[m[1]]);
+      if(/quick/.test(location.hash)){ // opened from a QR plate at the stop
+        $('stopCard').scrollIntoView({block:'start'});
+        $('msg').className = 'msg'; $('msg').textContent = 'Вы на этой остановке. Укажите номер автобуса и нажмите нужную кнопку.';
+        $('route').focus();
+      }
+    }
+  });
+  setInterval(function(){ if(!document.hidden && D) refresh(); }, 20000);
+})();
+</script>
+</body>
+</html>

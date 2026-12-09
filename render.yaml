@@ -1,0 +1,27 @@
+# Render Blueprint: the site plus a free Postgres database for passenger reports.
+# Every push to the main branch on GitHub redeploys the site automatically.
+services:
+  - type: web
+    name: qalaflow
+    runtime: python
+    plan: free
+    region: frankfurt
+    branch: main
+    autoDeploy: true
+    buildCommand: pip install -r requirements.txt
+    startCommand: python3 server.py
+    healthCheckPath: /api/reviews
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: DATABASE_URL
+        fromDatabase:
+          name: qalaflow-db
+          property: connectionString
+
+databases:
+  - name: qalaflow-db
+    plan: free
+    region: frankfurt
+    databaseName: qalaflow
+    user: qalaflow

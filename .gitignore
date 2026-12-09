@@ -1,0 +1,6 @@
+# Local data and system files
+reports.json
+reviews.json
+*.tmp
+.DS_Store
+__pycache__/
