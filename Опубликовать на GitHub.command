@@ -24,9 +24,16 @@ echo "Нужен токен GitHub (только в первый раз)."
 echo "Как получить: github.com → аватар → Settings → Developer settings → Personal access tokens →"
 echo "Tokens (classic) → Generate new token (classic) → поставьте галочку «repo» → Generate token."
 echo ""
-printf "Вставьте токен и нажмите Enter (символы не будут видны): "
-read -rs TOKEN; echo
-TOKEN="$(printf '%s' "$TOKEN" | tr -d '[:space:]')"
+# Сначала берём ключ из буфера обмена: достаточно его скопировать
+TOKEN="$(pbpaste 2>/dev/null | tr -d '[:space:]')"
+case "$TOKEN" in
+  ghp_*|github_pat_*) echo "Нашла ключ в буфере обмена: ${TOKEN:0:7}…${TOKEN: -3}" ;;
+  *)
+    echo "В буфере обмена ключа нет. Скопируйте ключ на странице GitHub и нажмите здесь Enter."
+    read -r _
+    TOKEN="$(pbpaste 2>/dev/null | tr -d '[:space:]')"
+    ;;
+esac
 case "$TOKEN" in
   ghp_*|github_pat_*) ;;
   *) echo "Это не похоже на токен: он начинается с ghp_ или github_pat_"; read -n 1 -s -r -p "Нажмите любую клавишу"; exit 1 ;;
