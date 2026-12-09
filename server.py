@@ -232,5 +232,5 @@ class Handler(SimpleHTTPRequestHandler):
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "8000"))
     host = os.environ.get("HOST", "0.0.0.0")
-    print(f"QalaFlow: http://localhost:{port}  (хранилище: {store.name})")
+    print(f"QalaFlow: http://localhost:{port}  (хранилище: {store.name})", flush=True)
     ThreadingHTTPServer((host, port), Handler).serve_forever()

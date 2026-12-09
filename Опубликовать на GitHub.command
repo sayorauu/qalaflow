@@ -48,7 +48,7 @@ echo "Аккаунт GitHub: $LOGIN"
 
 CODE="$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: token $TOKEN" "https://api.github.com/repos/$LOGIN/$REPO")"
 if [ "$CODE" = "404" ]; then
-  echo "Создаю репозиторий $LOGIN/$REPO…"
+  echo "Создаю репозиторий ${LOGIN}/${REPO}…"
   CODE="$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "Authorization: token $TOKEN" https://api.github.com/user/repos \
     -d "{\"name\":\"$REPO\",\"description\":\"QalaFlow — давка на остановках Астаны\",\"private\":false}")"
   if [ "$CODE" != "201" ]; then
