@@ -202,7 +202,7 @@ body{overflow:hidden}
     layer.clearLayers(); var pts = [];
     (list || []).forEach(function(s){
       L.circleMarker([s.lat, s.lon], {radius:s.focus ? 11 : 6, weight:s.focus ? 3 : 2, color:'#fff', fillColor:s.focus ? '#12C27A' : '#4F5B63', fillOpacity:1})
-        .bindTooltip(QF.esc(s.name || QF.t('Остановка без названия')), s.focus ? {permanent:true, direction:'top', offset:[0, -10]} : {}).addTo(layer);
+        .bindTooltip(QF.esc(QF.t(s.name)), s.focus ? {permanent:true, direction:'top', offset:[0, -10]} : {}).addTo(layer);
       pts.push([s.lat, s.lon]);
     });
     if(pts.length) map.fitBounds(pts, {padding:[40, 40], maxZoom:16});
@@ -236,7 +236,7 @@ body{overflow:hidden}
     var fc = focus.slice(0, 2).map(function(f){
       var near = QF.nearest(D.list, f, 6, 520);
       return {stop:QF.stopName(f), source:f === pinned ? 'сохранённая пассажиром остановка' : 'названа в вопросе', stops:near.map(function(o){
-        meta.push({lat:o.s.lat, lon:o.s.lon, name:o.s.name, focus:o.s === f});
+        meta.push({lat:o.s.lat, lon:o.s.lon, name:QF.stopName(o.s), focus:o.s === f});
         var mine = recent.filter(function(r){ return r.stop === o.s.id; }), byRoute = {};
         mine.forEach(function(r){ if(r.route){ byRoute['№' + r.route] = byRoute['№' + r.route] || {}; byRoute['№' + r.route][lab[r.type]] = (byRoute['№' + r.route][lab[r.type]] || 0) + 1; } });
         var f2 = QF.forecast(cache.week.filter(function(r){ return r.stop === o.s.id; }));
@@ -338,7 +338,7 @@ body{overflow:hidden}
 
   function setPin(s){
     pinned = s; $('pin').classList.toggle('hidden', !s);
-    if(s){ $('pinName').textContent = QF.stopName(s); $('stopQ').value = ''; drawStops([{lat:s.lat, lon:s.lon, name:s.name, focus:true}]); history.length || $('input').focus(); }
+    if(s){ $('pinName').textContent = QF.stopName(s); $('stopQ').value = ''; drawStops([{lat:s.lat, lon:s.lon, name:QF.stopName(s), focus:true}]); history.length || $('input').focus(); }
     try { s ? localStorage.setItem('qf_pin', s.id) : localStorage.removeItem('qf_pin'); } catch(e){}
   }
   $('unpin').onclick = function(){ setPin(null); };

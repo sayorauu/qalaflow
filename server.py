@@ -124,7 +124,8 @@ class Handler(SimpleHTTPRequestHandler):
         pass
 
     def end_headers(self):
-        if self.path.endswith((".html", ".js", ".css", "/")):
+        # Site files and the stop list are rechecked on every visit, so an update reaches people at once
+        if self.path.split("?")[0].endswith((".html", ".js", ".css", ".json", "/")) and not self.path.startswith("/api/"):
             self.send_header("Cache-Control", "no-cache")
         super().end_headers()
 

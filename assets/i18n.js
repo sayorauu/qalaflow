@@ -61,7 +61,7 @@
     'Диспетчер получает рекомендацию':'The dispatcher gets a recommendation', 'С какого маршрута, где есть свободные места, перебросить автобусы на перегруженный.':'Which route with free seats to move buses from to the overloaded one.',
     'Отметить':'Report',
     // map
-    'Серые точки — 1107 реальных остановок Астаны. Цветные — отметки пассажиров за последние 30 минут: красные и жёлтые — давка, зелёные — есть места.':'Grey dots are 1107 real Astana bus stops. Coloured ones are passenger reports from the last 30 minutes: red and yellow mean crowding, green means seats available.',
+    'Серые точки — 1185 реальных остановок Астаны. Цветные — отметки пассажиров за последние 30 минут: красные и жёлтые — давка, зелёные — есть места.':'Grey dots are 1185 real Astana bus stops. Coloured ones are passenger reports from the last 30 minutes: red and yellow mean crowding, green means seats available.',
     'Найти остановку по названию':'Find a stop by name', 'Найти остановку':'Find a stop', 'Найти остановку рядом со мной':'Find a stop near me',
     'Сервер отметок недоступен: отметки сохраняются только на этом устройстве.':'The reports server is unavailable: reports are saved on this device only.',
     'Давка за последние 30 минут':'Crowding in the last 30 minutes', 'Пока никто не отметил давку. Выберите свою остановку на карте и отметьте, если не смогли сесть.':'Nobody has reported crowding yet. Pick your stop on the map and report it if you couldn’t get on.',

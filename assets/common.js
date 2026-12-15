@@ -37,7 +37,8 @@
     return 2 * R * Math.asin(Math.sqrt(x));
   };
   QF.walkMin = function(m){ return Math.max(1, Math.round(m / 75)); };
-  QF.stopName = function(s){ return s && s.name ? s.name : 'Остановка без названия'; };
+  // Stops without a name in OpenStreetMap are labelled by the street they stand on
+  QF.stopName = function(s){ return s && s.name ? s.name : 'Остановка без названия' + (s && s.street ? ' · ' + s.street : ''); };
   QF.$ = function(id){ return document.getElementById(id); };
   QF.plural = function(n, f){ var a = Math.abs(n) % 100, b = a % 10; return f[(a > 10 && a < 20) ? 2 : b === 1 ? 0 : (b >= 2 && b <= 4) ? 1 : 2]; };
 
@@ -91,7 +92,7 @@
   QF.loadStops = function(){
     if(!stopsPromise){
       stopsPromise = fetch('data/stops.json').then(function(r){ return r.json(); }).then(function(d){
-        var list = d.stops.map(function(a){ return {id:a[0], lat:a[1], lon:a[2], name:a[3], refs:a[4]}; });
+        var list = d.stops.map(function(a){ return {id:a[0], lat:a[1], lon:a[2], name:a[3], refs:a[4], street:a[5] || '', alias:a[6] || []}; });
         var byId = {}; list.forEach(function(s){ byId[s.id] = s; });
         return {list:list, byId:byId};
       });
@@ -241,16 +242,22 @@
     var found = [], act = -1;
     function norm(s){ return s.toLowerCase().replace(/ё/g, 'е'); }
     function close(){ box.classList.add('hidden'); }
-    function pick(s){ if(!s) return; input.value = s.name; close(); onPick(s); }
+    function pick(s){ if(!s) return; input.value = QF.stopName(s); close(); onPick(s); }
+    // A stop is found by its name, its Kazakh/English/old names, the street it stands on or a bus number that stops there
+    function hay(s){ return s._hay || (s._hay = norm([s.name, s.street].concat(s.alias || []).join(' | '))); }
+    function byRoute(s, v){ return /^№?\s*\d+[а-яa-z]?$/i.test(v) && (s.refs || []).indexOf(v.replace(/^№\s*/, '').toUpperCase()) !== -1; }
     input.addEventListener('input', function(){
       var v = norm(input.value.trim()); act = -1;
       if(v.length < 2){ close(); return; }
       var me = getMe && getMe();
-      found = stops.filter(function(s){ return s.name && norm(s.name).indexOf(v) !== -1; });
+      found = stops.filter(function(s){ return hay(s).indexOf(v) !== -1 || byRoute(s, v); });
+      // Named stops whose name starts with the query come first
+      found.sort(function(a, b){ return (norm(b.name).indexOf(v) === 0) - (norm(a.name).indexOf(v) === 0) || (!!b.name - !!a.name); });
       if(me) found.sort(function(a, b){ return QF.dist(me, a) - QF.dist(me, b); });
       found = found.slice(0, 10);
       box.innerHTML = found.length ? found.map(function(s, i){
-        return '<li><button type="button" role="option" data-i="' + i + '">' + QF.esc(s.name) + '<small>' + (me ? QF.walkMin(QF.dist(me, s)) + ' мин пешком' : '') + '</small></button></li>';
+        var sub = me ? QF.walkMin(QF.dist(me, s)) + ' мин пешком' : (s.name && s.street ? s.street : '');
+        return '<li><button type="button" role="option" data-i="' + i + '"><span>' + QF.esc(QF.stopName(s)) + '</span><small>' + QF.esc(sub) + '</small></button></li>';
       }).join('') : '<li class="none">Остановка не найдена</li>';
       box.classList.remove('hidden');
     });

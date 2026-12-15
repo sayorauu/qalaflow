@@ -187,7 +187,7 @@
   QF.loadStops().then(function(d){
     D = d;
     QF.stopSearch($('from'), d.list, setFrom, function(){ return me; });
-    QF.stopSearch($('to'), d.list, function(s){ setDest({lat:s.lat, lon:s.lon, name:s.name}); }, function(){ return from || me; });
+    QF.stopSearch($('to'), d.list, function(s){ setDest({lat:s.lat, lon:s.lon, name:QF.stopName(s)}); }, function(){ return from || me; });
     return QF.getReports(1);
   }).then(function(r){
     reports = r;
