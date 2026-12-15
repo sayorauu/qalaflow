@@ -288,3 +288,36 @@ main,.app{animation:pageIn .45s ease both}
   html.anim .reveal{opacity:1; transform:none; transition:none}
   .pop,main,.app,.band::before,.band::after,.lv-hot i{animation:none}
 }
+
+/* ---------- Polish: depth, brand stripe, real photos in page banners ---------- */
+/* Soft colour glows behind the page so the paper isn't flat */
+body{position:relative}
+body::before{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
+  background:radial-gradient(900px 520px at 105% -8%, var(--green-soft), transparent 65%),
+             radial-gradient(700px 480px at -10% 40%, var(--blue-soft), transparent 70%)}
+/* Thin green-to-yellow stripe under the header: the colours of Astana buses */
+.site-head::after{content:""; position:absolute; left:0; right:0; bottom:-1px; height:2px; background:linear-gradient(90deg, var(--green-b), var(--teal) 55%, var(--yellow)); opacity:.9}
+.logo-plate{transition:transform .25s cubic-bezier(.2,.8,.2,1.3)}
+.logo:hover .logo-plate{transform:rotate(-6deg) scale(1.06)}
+/* Section label with a short leading bar */
+.label{display:inline-flex; align-items:center; gap:8px}
+.label::before{content:""; width:16px; height:3px; border-radius:2px; background:currentColor; opacity:.75; flex:none}
+/* Primary button: slight vertical gradient and top highlight */
+.btn:not(.ink):not(.red):not(.amber):not(.yellow):not(.light):not(.white){background:linear-gradient(180deg, #10A463 0%, var(--green) 100%); box-shadow:inset 0 1px 0 rgba(255,255,255,.22), 0 6px 18px rgba(8,138,82,.3)}
+.btn:not(.ink):not(.red):not(.amber):not(.yellow):not(.light):not(.white):hover{background:linear-gradient(180deg, var(--green) 0%, var(--green-d) 100%)}
+.btn.yellow,.btn.amber{background:linear-gradient(180deg, #FFD452 0%, var(--yellow) 100%); box-shadow:inset 0 1px 0 rgba(255,255,255,.5), 0 6px 18px rgba(255,198,41,.4)}
+/* Cards: a touch rounder, layered shadow */
+:root{--r:22px; --shadow:0 1px 2px rgba(16,35,43,.05), 0 2px 6px rgba(16,35,43,.04), 0 12px 32px rgba(16,35,43,.07)}
+.card{border-color:color-mix(in srgb, var(--line) 80%, transparent)}
+/* Page banners (city, QR): a real Astana photo fades in from the right as a green duotone */
+.band{--band-img:url("https://thumb.wikimedia.org/wikipedia/commons/thumb/0/00/Esil_District%2C_Astana_%28P1190663%29.jpg/1280px-Esil_District%2C_Astana_%28P1190663%29.jpg")}
+.band::after{right:0; bottom:0; top:0; width:min(62%, 820px); height:auto; border-radius:0; background:var(--band-img) center 45%/cover no-repeat;
+  -webkit-mask-image:linear-gradient(90deg, transparent 0%, rgba(0,0,0,.5) 45%, #000 100%); mask-image:linear-gradient(90deg, transparent 0%, rgba(0,0,0,.5) 45%, #000 100%);
+  filter:grayscale(1) contrast(1.1); mix-blend-mode:multiply; opacity:.75; animation:none}
+.band::before{z-index:0; opacity:.8}
+.band .wrap{padding-block:56px 52px}
+.band .h1{text-shadow:0 2px 24px rgba(0,0,0,.18)}
+@media (max-width: 700px){ .band::after{width:100%; opacity:.4} }
+/* Footer: brand stripe on top */
+.site-foot{position:relative}
+.site-foot::before{content:""; position:absolute; left:0; right:0; top:0; height:3px; background:linear-gradient(90deg, var(--green-b), var(--teal) 55%, var(--yellow))}

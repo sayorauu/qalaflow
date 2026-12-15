@@ -21,6 +21,9 @@
     'Не удалось определить местоположение. Разрешите доступ к геолокации или найдите остановку по названию.':'Could not get your location. Allow location access or search for the stop by name.',
     'Не получилось отправить':'Could not send', 'Ошибка сервера':'Server error', 'Нет связи с сервером.':'No connection to the server.',
     // home
+    'обновлено':'updated', 'отметок за час':'reports in the hour', 'остановок с давкой':'crowded stops',
+    'Пока спокойно, свежих отметок о давке нет.':'All calm, no fresh crowding reports.', 'Открыть карту давки →':'Open the crowd map →',
+    'остановок из OpenStreetMap':'stops from OpenStreetMap', 'Без регистрации':'No sign-up', 'Работает без интернета':'Works without internet',
     'Не влезли в автобус — отметьте это. QalaFlow показывает давку на остановках Астаны, помогает найти остановку без толпы и подсказывает городу, где не хватает автобусов.':'Couldn’t get on the bus? Report it. QalaFlow shows crowding at Astana bus stops, helps you find a stop without a crowd and tells the city where buses are missing.',
     'Городской автобус №25 отъезжает от остановки в Астане зимой, у павильона ждут люди':'City bus No. 25 leaving a stop in Astana in winter, people waiting at the shelter',
     'Астана · общественный транспорт':'Astana · public transport', 'Не влезли в автобус? Отметьте это за':'Couldn’t get on the bus? Report it in', 'два клика':'two taps',

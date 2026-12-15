@@ -1,6 +1,6 @@
 /* QalaFlow service worker: keeps the site, stop data and the latest reports on the device,
    so pages and the in-browser AI open without internet. The AI model itself is cached by WebLLM. */
-var VERSION = 'qf-v8';
+var VERSION = 'qf-v9';
 var SHELL = [
   './', 'index.html', 'map.html', 'route.html', 'ai.html', 'city.html', 'qr.html',
   'assets/style.css', 'assets/common.js', 'assets/i18n.js', 'assets/i18n-kk.js', 'assets/ai-local.js', 'data/stops.json',

@@ -329,7 +329,7 @@
   new MutationObserver(function(list){
     list.forEach(function(m){
       var el = (m.target.nodeType === 3 ? m.target.parentNode : m.target);
-      el = el && el.closest && el.closest('.kpi b, .inp b');
+      el = el && el.closest && el.closest('.kpi b, .inp b, .lc-nums b');
       if(el && !el._busy) countUp(el);
     });
   }).observe(document.body, {childList:true, subtree:true, characterData:true});
