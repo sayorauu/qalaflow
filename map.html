@@ -28,6 +28,11 @@ body{overflow:hidden}
 .two .btn:last-child:nth-child(odd){grid-column:1/-1}
 .routes{list-style:none; margin:10px 0 0; padding:0; display:grid; gap:8px}
 .routes li{display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:14px}
+.addcard{border:2px dashed var(--green-b); border-radius:var(--r); padding:18px; background:var(--green-soft)}
+.addcard .stopname{margin-top:0}
+.adding #map{cursor:crosshair}
+.pin-new{width:26px; height:26px; border-radius:50% 50% 50% 0; background:var(--green); border:3px solid #fff; transform:rotate(-45deg); box-shadow:0 4px 12px rgba(0,0,0,.35)}
+.ustop{font-size:12px; font-weight:700; color:var(--blue-t); background:var(--blue-soft); padding:2px 8px; border-radius:999px}
 @media (max-width: 860px){
   body{overflow:auto}
   .app{grid-template-columns:1fr; height:auto}
@@ -46,7 +51,19 @@ body{overflow:hidden}
     </div>
     <div class="search"><input class="input" id="q" type="search" placeholder="Найти остановку по названию" autocomplete="off" aria-label="Найти остановку"></div>
     <button class="btn light" id="nearMe" type="button">Найти остановку рядом со мной</button>
+    <button class="linkbtn" id="addStop" type="button">Нет моей остановки? Добавить на карту</button>
     <p class="msg err" id="geoErr" role="status" style="min-height:0"></p>
+
+    <section id="addCard" class="stack addcard hidden" aria-labelledby="addTitle">
+      <p class="label">Новая остановка</p>
+      <h2 class="stopname" id="addTitle">Где стоит остановка?</h2>
+      <p class="small" id="addHint">Нажмите на карте точно на место остановки. Точку можно перетащить.</p>
+      <button class="btn light" id="addHere" type="button">Поставить там, где я сейчас</button>
+      <label class="field"><span>Название остановки</span><input class="input" id="addName" maxlength="60" placeholder="Например, ТРЦ Хан Шатыр" autocomplete="off"></label>
+      <p class="muted small">Как на табличке остановки. Если таблички нет — по ближайшему зданию или улице.</p>
+      <div class="row"><button class="btn" id="addSave" type="button">Добавить остановку</button><button class="btn light" id="addCancel" type="button">Отмена</button></div>
+      <p class="msg" id="addMsg" role="status"></p>
+    </section>
     <p class="note hidden" id="offline">Сервер отметок недоступен: отметки сохраняются только на этом устройстве.</p>
 
     <section id="noStop" class="stack">
@@ -107,7 +124,7 @@ body{overflow:hidden}
   var $ = QF.$, D = null, reports = [], sel = null, me = null, picked = '';
   var map = QF.map('map'); QF.legend(map);
   if(/quick/.test(location.hash)) document.body.classList.add('quick');
-  var hotLayer = L.layerGroup().addTo(map), ring = null, meDot = null;
+  var hotLayer = L.layerGroup().addTo(map), ring = null, meDot = null, adding = false, newPin = null;
 
   function half(){ return QF.stats(QF.inWindow(reports, 30)); }
   function drawHot(){
@@ -131,6 +148,7 @@ body{overflow:hidden}
     var meta = [];
     if(me) meta.push(QF.walkMin(QF.dist(me, sel)) + ' мин пешком от вас');
     if(sel.refs.length) meta.push('маршруты по данным OSM: ' + sel.refs.join(', '));
+    if(sel.user) meta.push('добавлена пассажиром');
     $('sMeta').textContent = meta.join(' · ');
     $('sScore').textContent = x ? x.refused + x.wait : 0;
     $('sPill').innerHTML = QF.pill(x);
@@ -169,6 +187,7 @@ body{overflow:hidden}
   function renderAll(){ drawHot(); renderHot(); renderStop(); }
 
   function select(s, fly){
+    if(adding) return;
     sel = s; picked = ''; $('route').value = ''; $('msg').textContent = ''; $('msg').className = 'msg';
     if(ring) map.removeLayer(ring);
     ring = L.circleMarker([s.lat, s.lon], {radius:14, weight:3, color:'#13202A', fill:false, interactive:false}).addTo(map);
@@ -208,14 +227,12 @@ body{overflow:hidden}
 
   QF.loadStops().then(function(d){
     D = d;
-    d.list.forEach(function(s){
-      L.circleMarker([s.lat, s.lon], {radius:4, weight:1.5, color:'#fff', fillColor:'#4F5B63', fillOpacity:.9})
-        .bindTooltip(QF.esc(QF.stopName(s)), {direction:'top', offset:[0, -4]}).on('click', function(){ select(s, false); }).addTo(map);
-    });
+    d.list.forEach(dot);
     QF.stopSearch($('q'), d.list, function(s){ select(s); }, function(){ return me; });
     return refresh();
   }).then(function(){
-    var m = /stop=(\d+)/.exec(location.hash);
+    fromHash();
+    var m = /stop=(-?\d+)/.exec(location.hash);
     if(m && D.byId[m[1]]){
       select(D.byId[m[1]]);
       if(/quick/.test(location.hash)){ // opened from a QR plate at the stop
@@ -226,6 +243,58 @@ body{overflow:hidden}
     }
   });
   setInterval(function(){ if(!document.hidden && D) refresh(); }, 20000);
+
+  // ---------- a stop that OpenStreetMap doesn't have ----------
+  function dot(s){
+    // Grey: stops from OpenStreetMap; blue: stops added by passengers
+    L.circleMarker([s.lat, s.lon], {radius:s.user ? 5 : 4, weight:1.5, color:'#fff', fillColor:s.user ? '#2F6FEB' : '#4F5B63', fillOpacity:.9})
+      .bindTooltip(QF.esc(QF.stopName(s)), {direction:'top', offset:[0, -4]}).on('click', function(){ select(s, false); }).addTo(map);
+  }
+  function placePin(lat, lon){
+    if(newPin) newPin.setLatLng([lat, lon]);
+    else newPin = L.marker([lat, lon], {draggable:true, icon:L.divIcon({className:'', html:'<div class="pin-new"></div>', iconSize:[26, 26], iconAnchor:[13, 30]})}).addTo(map);
+    $('addHint').textContent = 'Точка стоит. Если нужно, перетащите её точнее, затем напишите название.';
+    $('addName').focus();
+  }
+  function startAdd(name){
+    adding = true; sel = null; if(ring){ map.removeLayer(ring); ring = null; }
+    document.body.classList.add('adding');
+    $('addCard').classList.remove('hidden'); $('noStop').classList.add('hidden'); $('stopCard').classList.add('hidden'); $('addStop').classList.add('hidden');
+    $('addName').value = name || ''; $('addMsg').textContent = ''; $('addMsg').className = 'msg';
+    $('addHint').textContent = 'Нажмите на карте точно на место остановки. Точку можно перетащить.';
+    if(me) placePin(me.lat, me.lon);
+    $('addCard').scrollIntoView({block:'nearest'});
+  }
+  function stopAdd(){
+    adding = false; document.body.classList.remove('adding');
+    if(newPin){ map.removeLayer(newPin); newPin = null; }
+    $('addCard').classList.add('hidden'); $('addStop').classList.remove('hidden');
+    if(/add=/.test(location.hash)) history.replaceState(null, '', location.pathname);
+    renderStop();
+  }
+  map.on('click', function(e){ if(adding) placePin(e.latlng.lat, e.latlng.lng); });
+  $('addStop').onclick = function(){ startAdd($('q').value.trim()); };
+  $('addCancel').onclick = stopAdd;
+  $('addHere').onclick = function(){
+    var b = this; b.disabled = true;
+    QF.locate().then(function(p){ b.disabled = false; me = p; placePin(p.lat, p.lon); map.flyTo([p.lat, p.lon], 17, {duration:.6}); })
+      .catch(function(e){ b.disabled = false; $('addMsg').className = 'msg err'; $('addMsg').textContent = e.message; });
+  };
+  $('addSave').onclick = function(){
+    var msg = $('addMsg'), name = $('addName').value.trim(), b = this;
+    if(!newPin){ msg.className = 'msg err'; msg.textContent = 'Сначала нажмите на карте, где стоит остановка.'; return; }
+    if(name.length < 3){ msg.className = 'msg err'; msg.textContent = 'Напишите название остановки, хотя бы 3 буквы.'; $('addName').focus(); return; }
+    var p = newPin.getLatLng(); b.disabled = true;
+    QF.addStop(p.lat, p.lng, name).then(function(s){
+      b.disabled = false; stopAdd();
+      if(!s.existing) dot(s);
+      select(s);
+      $('msg').className = 'msg ok';
+      $('msg').textContent = s.existing ? 'На этом месте уже есть остановка, выбрали её. Можно отметить давку.' : 'Остановка добавлена, её видят все. Теперь можно отметить давку.';
+    }).catch(function(e){ b.disabled = false; msg.className = 'msg err'; msg.textContent = e.message === 'Failed to fetch' ? 'Нет связи с сервером. Остановку можно добавить только с интернетом.' : e.message; });
+  };
+  function fromHash(){ var m = /add=([^&]*)/.exec(location.hash); if(m && D) startAdd(decodeURIComponent(m[1])); }
+  window.addEventListener('hashchange', fromHash);
 })();
 </script>
 </body>

@@ -4,3 +4,4 @@ reviews.json
 *.tmp
 .DS_Store
 __pycache__/
+stops-user.json

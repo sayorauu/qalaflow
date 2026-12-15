@@ -91,13 +91,28 @@
   var stopsPromise = null;
   QF.loadStops = function(){
     if(!stopsPromise){
-      stopsPromise = fetch('data/stops.json').then(function(r){ return r.json(); }).then(function(d){
-        var list = d.stops.map(function(a){ return {id:a[0], lat:a[1], lon:a[2], name:a[3], refs:a[4], street:a[5] || '', alias:a[6] || []}; });
-        var byId = {}; list.forEach(function(s){ byId[s.id] = s; });
-        return {list:list, byId:byId};
+      // OpenStreetMap stops plus the ones passengers added because they were missing from the map
+      var extra = fetch('api/stops', {cache:'no-store'}).then(function(r){ return r.json(); }).then(function(d){ return d.stops || []; }).catch(function(){ return []; });
+      stopsPromise = Promise.all([fetch('data/stops.json').then(function(r){ return r.json(); }), extra]).then(function(res){
+        var list = res[0].stops.map(function(a){ return {id:a[0], lat:a[1], lon:a[2], name:a[3], refs:a[4], street:a[5] || '', alias:a[6] || []}; });
+        var data = {list:list, byId:{}};
+        list.forEach(function(s){ data.byId[s.id] = s; });
+        res[1].forEach(function(u){ QF.addToStops(data, u); });
+        return data;
       });
     }
     return stopsPromise;
+  };
+  QF.addToStops = function(data, u){
+    if(data.byId[u.id]) return data.byId[u.id];
+    var s = {id:u.id, lat:u.lat, lon:u.lon, name:u.name, refs:[], street:'', alias:[], user:true};
+    data.list.push(s); data.byId[s.id] = s; return s;
+  };
+  // Adds a stop that OpenStreetMap doesn't have; if one already stands on that spot, the server returns it instead
+  QF.addStop = function(lat, lon, name){
+    return QF.api('/api/stops', {lat:lat, lon:lon, name:name}).then(function(u){
+      return QF.loadStops().then(function(d){ var s = d.byId[u.id] || QF.addToStops(d, u); s.existing = !!u.existing; return s; });
+    });
   };
   QF.nearest = function(list, p, n, maxM){
     return list.map(function(s){ return {s:s, d:QF.dist(p, s)}; })
@@ -259,6 +274,7 @@
         var sub = me ? QF.walkMin(QF.dist(me, s)) + ' мин пешком' : (s.name && s.street ? s.street : '');
         return '<li><button type="button" role="option" data-i="' + i + '"><span>' + QF.esc(QF.stopName(s)) + '</span><small>' + QF.esc(sub) + '</small></button></li>';
       }).join('') : '<li class="none">Остановка не найдена</li>';
+      box.innerHTML += '<li><a class="sugg-add" href="map.html#add=' + encodeURIComponent(input.value.trim()) + '">+ <span>Нет моей остановки — добавить на карту</span></a></li>';
       box.classList.remove('hidden');
     });
     input.addEventListener('keydown', function(e){
