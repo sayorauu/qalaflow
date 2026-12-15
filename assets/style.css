@@ -326,3 +326,13 @@ body::before{content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 /* Footer: brand stripe on top */
 .site-foot{position:relative}
 .site-foot::before{content:""; position:absolute; left:0; right:0; top:0; height:3px; background:linear-gradient(90deg, var(--green-b), var(--teal) 55%, var(--yellow))}
+
+/* Demo mode badge: always visible while made-up reports are shown */
+.demo-bar{position:fixed; left:50%; bottom:max(14px, env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:1400; display:flex; align-items:center; gap:10px; max-width:calc(100% - 24px);
+  padding:8px 8px 8px 14px; border-radius:999px; background:var(--yellow); color:var(--on-yellow); box-shadow:0 10px 30px rgba(16,35,43,.28); font-size:13.5px; line-height:1.25}
+.demo-bar > i{width:9px; height:9px; border-radius:50%; background:var(--red); flex:none; animation:hotPulse 1.8s ease-out infinite}
+.demo-bar button{border:0; border-radius:999px; background:var(--on-yellow); color:var(--yellow); font-weight:700; font-size:13px; padding:7px 12px; cursor:pointer; white-space:nowrap}
+@media (max-width: 560px){ .demo-bar > span > span{display:none} }
+.demo-btn{border:1.5px dashed var(--amber); background:var(--yellow-soft); color:var(--note-t); box-shadow:none}
+.demo-btn:hover{background:var(--yellow)}
+@media print{ .demo-bar{display:none} }

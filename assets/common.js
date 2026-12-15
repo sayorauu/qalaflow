@@ -45,6 +45,12 @@
   // ---------- Chrome ----------
   QF.chrome = function(){
     var here = location.pathname.split('/').pop() || 'index.html';
+    if(QF.demo && !document.getElementById('demoBar')){
+      var bar = document.createElement('div'); bar.id = 'demoBar'; bar.className = 'demo-bar'; bar.setAttribute('role', 'status');
+      bar.innerHTML = '<i aria-hidden="true"></i><span><b>Пример данных</b> <span>Часть отметок придумана для показа</span></span><button type="button">Выключить</button>';
+      bar.querySelector('button').onclick = function(){ QF.setDemo(false); };
+      document.body.appendChild(bar);
+    }
     var head = document.getElementById('site-head');
     if(head){
       head.className = 'site-head';
@@ -124,7 +130,59 @@
   QF.online = true;
   function localLoad(){ try { return JSON.parse(localStorage.getItem('qf_reports') || '[]'); } catch(e){ return []; } }
   function localSave(list){ try { localStorage.setItem('qf_reports', JSON.stringify(list.slice(-3000))); } catch(e){} }
+  // ---------- Demo mode: made-up reports so the site can be shown before real passengers use it ----------
+  // Turned on by a button, clearly marked on every page, never sent to the server.
+  try { QF.demo = localStorage.getItem('qf_demo') === '1'; } catch(e){ QF.demo = false; }
+  // Any button with data-demo switches the demo on or off
+  document.addEventListener('click', function(e){ var b = e.target.closest('[data-demo]'); if(b) QF.setDemo(!QF.demo); });
+  function paintDemoButtons(){ document.querySelectorAll('[data-demo]').forEach(function(b){ b.textContent = QF.demo ? 'Выключить пример' : 'Показать пример данных'; }); }
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', paintDemoButtons); else paintDemoButtons();
+  QF.setDemo = function(on){ try { localStorage.setItem('qf_demo', on ? '1' : '0'); } catch(e){} location.reload(); };
+  var demoP = null, DEMO_DAYS = 14;
+  function rng(seed){ return function(){ seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; }; }
+  function demoSet(){
+    return demoP || (demoP = QF.loadStops().then(function(d){
+      var r = rng(20261215), pick = function(a){ return a[Math.floor(r() * a.length)]; };
+      var central = d.list.filter(function(s){ return !s.user && s.lat > 51.08 && s.lat < 51.19 && s.lon > 71.36 && s.lon < 71.50; });
+      var named = central.filter(function(s){ return s.name; });
+      var shuffled = named.map(function(s){ return [r(), s]; }).sort(function(a, b){ return a[0] - b[0]; }).map(function(x){ return x[1]; });
+      var hot = shuffled.slice(0, 28), calm = shuffled.slice(28, 70);
+      var ROUTES = ['10', '12', '18', '21', '28', '32', '37', '40', '46', '54', '61'];
+      var out = [], now = Date.now(), day0 = new Date(); day0.setHours(0, 0, 0, 0);
+      function lambda(h, we, isHot){
+        var v = !isHot ? .25 : (h >= 7 && h < 9.5) ? 2.2 : (h >= 17 && h < 19.5) ? 2 : (h >= 12 && h < 14) ? .6 : .25;
+        return we ? v * .4 : v;
+      }
+      function add(s, t, isHot, peak){
+        var x = r(), type = !isHot ? (x < .8 ? 'free' : 'wait') : peak ? (x < .55 ? 'refused' : x < .85 ? 'wait' : 'free') : (x < .2 ? 'refused' : x < .5 ? 'wait' : 'free');
+        var route = type === 'wait' && r() < .5 ? '' : (s.refs && s.refs.length ? pick(s.refs) : pick(ROUTES));
+        out.push({stop:s.id, type:type, route:route, t:Math.round(t), demo:true});
+      }
+      for(var dd = DEMO_DAYS; dd >= 0; dd--){
+        var day = day0.getTime() - dd * 86400000, we = QF.isWeekend(new Date(day));
+        for(var k = 0; k < 34; k++){
+          var h = 6 + k / 2, t0 = day + h * 3600000; if(t0 > now) break;
+          hot.concat(calm).forEach(function(s, i){
+            var isHot = i < hot.length, l = lambda(h, we, isHot), n = Math.floor(l + r());
+            for(var j = 0; j < n; j++){ var t = t0 + r() * 1800000; if(t <= now) add(s, t, isHot, l >= 1); }
+          });
+        }
+      }
+      // The last 45 minutes are always busy, so the demo looks alive at any time of day
+      hot.forEach(function(s, i){ var n = i < 10 ? 3 : 1; for(var j = 0; j < n; j++) add(s, now - r() * 2700000, true, true); });
+      calm.slice(0, 15).forEach(function(s){ add(s, now - r() * 2700000, false, false); });
+      return out;
+    }));
+  }
+  function withDemo(promise, keep){
+    if(!QF.demo) return promise;
+    return Promise.all([promise, demoSet()]).then(function(x){ return x[0].concat(x[1].filter(keep)); });
+  }
   QF.getReports = function(hours){
+    var since = Date.now() - (hours || 3) * 3600000;
+    return withDemo(realReports(hours), function(r){ return r.t >= since; });
+  };
+  function realReports(hours){
     return fetch('/api/reports?hours=' + (hours || 3), {cache:'no-store'})
       .then(function(r){ if(!r.ok) throw 0; var off = r.headers.get('X-QF-Offline') === '1'; return r.json().then(function(d){ return {d:d, off:off}; }); })
       .then(function(x){
@@ -139,7 +197,7 @@
         var since = Date.now() - (hours || 3) * 3600000;
         return localLoad().filter(function(r){ return r.t >= since; });
       });
-  };
+  }
   // Reports made offline are sent to the server once the connection is back
   var syncing = false;
   function syncLocal(){
@@ -206,10 +264,14 @@
   // ---------- Forecast from accumulated reports ----------
   QF.getHistory = function(ids){
     if(!ids.length) return Promise.resolve([]);
+    var set = {}; ids.forEach(function(i){ set[i] = 1; });
+    return withDemo(realHistory(ids), function(r){ return set[r.stop]; });
+  };
+  function realHistory(ids){
     return fetch('/api/history?stops=' + ids.slice(0, 20).join(','), {cache:'no-store'})
       .then(function(r){ if(!r.ok) throw 0; return r.json(); }).then(function(d){ return d.reports; })
       .catch(function(){ var set = {}; ids.forEach(function(i){ set[i] = 1; }); return localLoad().filter(function(r){ return set[r.stop]; }); });
-  };
+  }
   var SLOT0 = 6 * 60, SLOTS = 34; // 06:00–23:00, by 30 minutes
   function slotOf(d){ var m = d.getHours() * 60 + d.getMinutes() - SLOT0; return m < 0 || m >= SLOTS * 30 ? -1 : Math.floor(m / 30); }
   QF.slotLabel = function(i){ var m = SLOT0 + i * 30; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };

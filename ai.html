@@ -255,8 +255,40 @@ body{overflow:hidden}
       reviews:cache.reviews.slice(0, 6).map(function(r){ return r.text.slice(0, 160); })}};
   }
 
+  // When there are no reports to go on, the site answers itself instead of letting the model guess
+  var ABOUT_CROWD = /(давк|свобод|тесн|перегруж|маршрут|останов|сесть|сяду|влез|автобус|crowd|busy|free|seat|route|stop|bus|тығыз|бос|аялдам|автобус)/i;
+  function lang(t){ return /[әғқңөұүһі]/i.test(t) ? 'kk' : /[а-яё]/i.test(t) ? 'ru' : 'en'; }
+  function noDataAnswer(text, c){
+    if(!D || !ABOUT_CROWD.test(text) && !c.data.focus.length) return null;
+    var L = lang(text);
+    if(c.data.focus.length){
+      var has = c.data.focus.some(function(f){ return f.stops.some(function(r){ return Object.keys(r.last_30_min).length || r.usually_now; }); });
+      if(has) return null;
+      var n = c.data.focus[0].stop;
+      return {
+        ru:'Возле остановки «' + n + '» и соседних за последние 30 минут никто ничего не отмечал, а для прогноза пока мало истории. Поэтому честно не могу сказать, где сейчас свободнее. Если вы там, отметьте, как обстоят дела, на карте давки: это поможет следующим пассажирам.',
+        kk:'«' + n + '» аялдамасы мен көршілерінде соңғы 30 минутта ешкім белгі қалдырмаған, болжамға тарих әлі аз. Сондықтан қай жер бос екенін айта алмаймын. Сол жерде болсаңыз, тығыздық картасында белгілеңіз.',
+        en:'Nobody has reported anything at «' + n + '» or the stops next to it in the last 30 minutes, and there isn’t enough history for a forecast yet. So I honestly can’t say where it’s less crowded. If you’re there, report it on the crowd map to help the next passengers.'
+      }[L];
+    }
+    if(c.data.crowded_now.length || Object.keys(c.data.routes_last_hour).length || QF.inWindow(cache.reports, 30).length) return null;
+    return {
+      ru:'Сейчас в QalaFlow нет свежих отметок пассажиров, поэтому я не могу сказать, где давка и какие маршруты перегружены. Назовите свою остановку, и я подскажу, когда там обычно тесно, если есть история.',
+      kk:'Қазір QalaFlow-та жолаушылардың жаңа белгілері жоқ, сондықтан қай жерде тығыз екенін айта алмаймын. Аялдамаңызды атаңыз, тарихы болса, қашан тығыз болатынын айтамын.',
+      en:'There are no fresh passenger reports in QalaFlow right now, so I can’t tell where it’s crowded or which routes are overloaded. Name your stop and I’ll tell you when it’s usually busy, if there is history.'
+    }[L];
+  }
+
   async function send(text){
     text = (text || '').trim(); if(!text || streaming) return;
+    var pre = D ? context(text) : null, canned = pre && noDataAnswer(text, pre);
+    if(canned){
+      bubble('user', QF.esc(text)); drawStops(pre.meta);
+      bubble('assistant', '<p data-noi18n>' + QF.esc(canned) + '</p><span class="meta">' + QF.esc(QF.t('ответ сайта: отметок нет')) + '</span>');
+      history.push({role:'user', content:text}, {role:'assistant', content:canned}); save();
+      $('input').value = ''; autosize(); $('msgs').scrollTop = $('msgs').scrollHeight;
+      return;
+    }
     if(!QFAI.engine){
       var cached = await QFAI.isCached(kind);
       if(cached){ await loadModel(); }

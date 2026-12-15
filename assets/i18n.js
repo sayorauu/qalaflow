@@ -21,6 +21,7 @@
     'Не удалось определить местоположение. Разрешите доступ к геолокации или найдите остановку по названию.':'Could not get your location. Allow location access or search for the stop by name.',
     'Не получилось отправить':'Could not send', 'Ошибка сервера':'Server error', 'Нет связи с сервером.':'No connection to the server.',
     // home
+    'ответ сайта':'the site’s answer', 'ответ сайта: отметок нет':'the site’s answer: no reports', 'Пример данных':'Sample data', 'Часть отметок придумана для показа':'Some reports are made up for the demo', 'Выключить':'Turn off', 'Показать пример данных':'Show sample data', 'Выключить пример':'Turn off sample',
     'обновлено':'updated', 'отметок за час':'reports in the hour', 'остановок с давкой':'crowded stops',
     'Пока спокойно, свежих отметок о давке нет.':'All calm, no fresh crowding reports.', 'Открыть карту давки →':'Open the crowd map →',
     'остановок из OpenStreetMap':'stops from OpenStreetMap', 'Без регистрации':'No sign-up', 'Работает без интернета':'Works without internet',
