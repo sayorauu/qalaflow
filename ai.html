@@ -224,14 +224,18 @@ body{overflow:hidden}
     return out;
   }
   function counts(list){ var c = {}; list.forEach(function(r){ c[r.type] = (c[r.type] || 0) + 1; }); return c; }
+  // The saved stop is only added to personal questions ("near me", "my stop", "where do I get on") that name no other stop,
+  // so "hi" or a question about another place doesn't turn into a report on the saved stop
+  var ABOUT_TRIP = /(рядом|мо[ейяю](?![а-яё])|у меня|мне(?![а-яё])|^я |\sя\s|останов|сесть|сяду|влез|уеду|уехать|доехать|ехать|поеду|аялдам|менің|маған|жақын|отыр|near|\bmy\b|\bme\b|\bI\b|\bstop\b|get on|board)/i;
   function context(text){
-    var focus = mentioned(text); if(pinned && focus.indexOf(pinned) === -1) focus.push(pinned);
+    var focus = mentioned(text), usePin = !!pinned && !focus.length && ABOUT_TRIP.test(text);
+    if(usePin) focus.push(pinned);
     var recent = QF.inWindow(cache.reports, 30), lab = {refused:'не смогли сесть', wait:'ждут дольше 25 минут', free:'сели свободно'};
     function human(c){ var o = {}; Object.keys(c).forEach(function(k){ o[lab[k]] = c[k]; }); return o; }
     var meta = [];
     var fc = focus.slice(0, 2).map(function(f){
       var near = QF.nearest(D.list, f, 6, 520);
-      return {stop:QF.stopName(f), stops:near.map(function(o){
+      return {stop:QF.stopName(f), source:f === pinned ? 'сохранённая пассажиром остановка' : 'названа в вопросе', stops:near.map(function(o){
         meta.push({lat:o.s.lat, lon:o.s.lon, name:o.s.name, focus:o.s === f});
         var mine = recent.filter(function(r){ return r.stop === o.s.id; }), byRoute = {};
         mine.forEach(function(r){ if(r.route){ byRoute['№' + r.route] = byRoute['№' + r.route] || {}; byRoute['№' + r.route][lab[r.type]] = (byRoute['№' + r.route][lab[r.type]] || 0) + 1; } });
