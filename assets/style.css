@@ -336,3 +336,14 @@ body::before{content:""; position:fixed; inset:0; z-index:-1; pointer-events:non
 .demo-btn{border:1.5px dashed var(--amber); background:var(--yellow-soft); color:var(--note-t); box-shadow:none}
 .demo-btn:hover{background:var(--yellow)}
 @media print{ .demo-bar{display:none} }
+
+/* Weather chip */
+.wx{display:flex; align-items:center; gap:12px}
+.wx-t{font:800 30px/1 var(--f-d); letter-spacing:-.03em; font-variant-numeric:tabular-nums}
+.wx-d{display:grid; gap:1px; font-size:13px; line-height:1.3; min-width:0}
+.wx-d b{font-size:15px; text-transform:capitalize}
+.wx-d > span{opacity:.8}
+.wx-note{font-size:13.5px; line-height:1.4; padding:9px 12px; border-radius:12px; background:var(--amber-soft); color:var(--note-t); margin-top:8px}
+.wx-hard + .wx-note, .wx-note.hard{background:var(--red-soft); color:var(--red-t)}
+.install-btn{font-size:17px}
+.foot-install{font-size:13px; color:#D3E2E7; max-width:36ch}

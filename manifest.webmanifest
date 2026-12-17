@@ -1,0 +1,22 @@
+{
+  "name": "QalaFlow — давка на остановках Астаны",
+  "short_name": "QalaFlow",
+  "description": "Отметьте давку на остановке, найдите остановку без толпы, посмотрите прогноз по часам.",
+  "lang": "ru",
+  "start_url": "index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F4FAF6",
+  "theme_color": "#088A52",
+  "icons": [
+    {"src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "assets/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ],
+  "shortcuts": [
+    {"name": "Отметить давку", "short_name": "Отметить", "url": "map.html"},
+    {"name": "Остановка без давки", "short_name": "Без давки", "url": "route.html"},
+    {"name": "ИИ-помощник", "short_name": "ИИ", "url": "ai.html"}
+  ]
+}

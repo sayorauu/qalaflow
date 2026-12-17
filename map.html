@@ -3,6 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#088A52">
+<link rel="icon" type="image/png" href="assets/icons/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="QalaFlow">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Карта давки — QalaFlow</title>
 <script>try{var t=localStorage.getItem('qf_theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -28,6 +36,14 @@ body{overflow:hidden}
 .two .btn:last-child:nth-child(odd){grid-column:1/-1}
 .routes{list-style:none; margin:10px 0 0; padding:0; display:grid; gap:8px}
 .routes li{display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:14px}
+.two #bFree{grid-column:1/-1}
+.btn.access{background:var(--blue); box-shadow:0 4px 14px rgba(47,111,235,.3); grid-column:1/-1} .btn.access:hover{background:#2459C9}
+.side-top .wx{color:#fff; margin-top:6px} .side-top .wx-note{margin-top:4px}
+.sharebtn{border:1.5px solid var(--line); background:var(--card); border-radius:12px; padding:8px 12px; font-weight:700; cursor:pointer; font-size:14px}
+.sharebtn:hover{border-color:var(--green)}
+.modal{position:fixed; inset:0; z-index:1500; background:rgba(8,20,24,.66); display:grid; place-items:center; padding:20px}
+.modal-box{background:var(--card); border-radius:22px; padding:18px; display:grid; gap:14px; width:min(420px,100%); max-height:calc(100dvh - 40px); overflow:auto; box-shadow:0 30px 80px rgba(0,0,0,.4)}
+.modal-box img{width:100%; height:auto; border-radius:14px; display:block}
 .addcard{border:2px dashed var(--green-b); border-radius:var(--r); padding:18px; background:var(--green-soft)}
 .addcard .stopname{margin-top:0}
 .adding #map{cursor:crosshair}
@@ -47,6 +63,7 @@ body{overflow:hidden}
   <aside class="side">
     <div class="side-top">
       <h1 class="h2" style="font-size:26px">Карта давки</h1>
+      <div id="mWx"></div>
       <p class="muted small">Серые точки — 1185 реальных остановок Астаны. Цветные — отметки пассажиров за последние 30 минут: красные и жёлтые — давка, зелёные — есть места.</p>
     </div>
     <div class="search"><input class="input" id="q" type="search" placeholder="Найти остановку по названию" autocomplete="off" aria-label="Найти остановку"></div>
@@ -74,7 +91,7 @@ body{overflow:hidden}
 
     <section id="stopCard" class="stack hidden" style="gap:16px">
       <div>
-        <div class="row" style="justify-content:space-between"><p class="label">Остановка</p><button class="star" id="fav" type="button" aria-pressed="false">В мои остановки</button></div>
+        <div class="row" style="justify-content:space-between"><p class="label">Остановка</p><div class="row" style="gap:6px"><button class="sharebtn" id="share" type="button">Поделиться</button><button class="star" id="fav" type="button" aria-pressed="false">В мои остановки</button></div></div>
         <h2 class="stopname" id="sName"></h2>
         <p class="muted small" id="sMeta" style="margin-top:4px"></p>
       </div>
@@ -95,6 +112,7 @@ body{overflow:hidden}
           <button class="btn red" id="bRefused" type="button">Не влез в автобус</button>
           <button class="btn amber" id="bWait" type="button">Жду больше 25 мин</button>
           <button class="btn" id="bFree" type="button">Сел, есть места</button>
+          <button class="btn access" id="bAccess" type="button">♿ Не смог сесть: коляска, костыли</button>
         </div>
         <p class="msg" id="msg" role="status"></p>
       </div>
@@ -152,7 +170,7 @@ body{overflow:hidden}
     $('sMeta').textContent = meta.join(' · ');
     $('sScore').textContent = x ? x.refused + x.wait : 0;
     $('sPill').innerHTML = QF.pill(x);
-    $('sCounts').textContent = x ? x.refused + ' не влезли, ' + x.wait + ' ждут больше 25 минут · последняя ' + QF.ago(x.last) : 'За 30 минут здесь никто не отмечал проблем';
+    $('sCounts').textContent = x ? x.refused + ' не влезли, ' + x.wait + ' ждут больше 25 минут' + (x.access ? ' · ' + x.access + ' с коляской или на костылях' : '') + ' · последняя ' + QF.ago(x.last) : 'За 30 минут здесь никто не отмечал проблем';
     var rs = x ? Object.keys(x.routes).sort(function(a, b){ return x.routes[b].refused - x.routes[a].refused; }) : [];
     $('sRoutes').innerHTML = rs.map(function(r){ var q = x.routes[r]; return '<li><span class="plate">' + QF.esc(r) + '</span><span>' + q.refused + ' не влезли' + (q.wait ? ' · ' + q.wait + ' ждут' : '') + '</span></li>'; }).join('');
     var known = {}; sel.refs.forEach(function(r){ known[r] = 1; });
@@ -195,11 +213,12 @@ body{overflow:hidden}
     history.replaceState(null, '', '#stop=' + s.id + (/quick/.test(location.hash) && fly === undefined ? '&quick' : ''));
     renderStop(); renderForecast(); loadHistory(s.id);
   }
-  function send(type){
+  function send(type, access){
     var route = $('route').value.trim(), msg = $('msg');
     if(type !== 'wait' && !route){ msg.className = 'msg err'; msg.textContent = type === 'free' ? 'Укажите номер автобуса, в котором были места.' : 'Укажите номер автобуса, в который не смогли сесть.'; $('route').focus(); return; }
     if(route && !/^[0-9]{1,3}[А-Яа-яA-Za-z]?$/.test(route)){ msg.className = 'msg err'; msg.textContent = 'Номер маршрута: до трёх цифр, например 12 или 21А.'; return; }
-    QF.postReport({stop:sel.id, type:type, route:route}).then(function(item){
+    var body = {stop:sel.id, type:type, route:route}; if(access) body.access = true;
+    QF.postReport(body).then(function(item){
       reports.push(item); if(hist[sel.id]) hist[sel.id].push(item); renderAll(); renderForecast();
       msg.className = 'msg ok'; msg.textContent = 'Отметка отправлена в ' + QF.hhmm(item.t) + '. Спасибо!';
     }).catch(function(e){ msg.className = 'msg err'; msg.textContent = e.message; });
@@ -209,6 +228,8 @@ body{overflow:hidden}
   $('bRefused').onclick = function(){ send('refused'); };
   $('bWait').onclick = function(){ send('wait'); };
   $('bFree').onclick = function(){ send('free'); };
+  $('bAccess').onclick = function(){ send('refused', true); };
+  $('share').onclick = function(){ shareCard(); };
   $('fav').onclick = function(){ QF.toggleFav(sel.id); renderStop(); };
   $('chips').onclick = function(e){ var b = e.target.closest('button'); if(!b) return; picked = b.dataset.r; $('route').value = picked;
     Array.prototype.forEach.call(this.children, function(c){ c.setAttribute('aria-pressed', c === b); }); };
@@ -243,6 +264,90 @@ body{overflow:hidden}
     }
   });
   setInterval(function(){ if(!document.hidden && D) refresh(); }, 20000);
+
+  // ---------- weather: frost and snow make crowding worse ----------
+  QF.weather().then(function(w){ $('mWx').innerHTML = QF.weatherHTML(w, true); });
+
+  // ---------- share card: a picture of today's crowding at this stop ----------
+  function today(){
+    var t0 = new Date(); t0.setHours(0, 0, 0, 0);
+    var seen = {}, list = (hist[sel.id] || []).concat(reports.filter(function(r){ return r.stop === sel.id; }));
+    return list.filter(function(r){ var k = r.t + r.type + r.route; if(r.t < t0.getTime() || seen[k]) return false; seen[k] = 1; return true; });
+  }
+  function wrap(ctx, text, maxW){
+    var words = text.split(' '), lines = [], line = '';
+    words.forEach(function(w){ var t = line ? line + ' ' + w : w; if(ctx.measureText(t).width > maxW && line){ lines.push(line); line = w; } else line = t; });
+    if(line) lines.push(line); return lines;
+  }
+  function rrect(ctx, x, y, w, h, r){ ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+  function drawCard(){
+    var list = today(), refused = list.filter(function(r){ return r.type === 'refused'; }), wait = list.filter(function(r){ return r.type === 'wait'; }).length;
+    var demo = list.some(function(r){ return r.demo; }), byRoute = {};
+    refused.forEach(function(r){ if(r.route) byRoute[r.route] = (byRoute[r.route] || 0) + 1; });
+    var top = Object.keys(byRoute).sort(function(a, b){ return byRoute[b] - byRoute[a]; }).slice(0, 4);
+    var W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H;
+    var x = c.getContext('2d'), F = 'Onest, "Segoe UI", Arial, sans-serif', T = QF.t;
+    var g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#05553A'); g.addColorStop(.55, '#088A52'); g.addColorStop(1, '#0FA98A');
+    x.fillStyle = g; x.fillRect(0, 0, W, H);
+    x.fillStyle = 'rgba(255,198,41,.18)'; x.beginPath(); x.arc(W - 60, 120, 300, 0, Math.PI * 2); x.fill();
+    // logo plate
+    x.fillStyle = '#FFC629'; rrect(x, 80, 80, 104, 64, 14); x.fill(); x.lineWidth = 5; x.strokeStyle = '#10232B'; x.stroke();
+    x.fillStyle = '#10232B'; x.font = '800 36px ' + F; x.textBaseline = 'middle'; x.textAlign = 'center'; x.fillText('QF', 132, 113);
+    x.textAlign = 'left'; x.fillStyle = '#fff'; x.font = '800 44px ' + F; x.fillText('QalaFlow', 206, 113);
+    x.font = '600 32px ' + F; x.fillStyle = 'rgba(255,255,255,.8)'; x.textAlign = 'right';
+    x.fillText(new Date().toLocaleDateString(QF.locale, {day:'numeric', month:'long'}), W - 80, 113); x.textAlign = 'left';
+    var y = 300;
+    if(refused.length){
+      x.fillStyle = '#fff'; x.font = '800 300px ' + F; x.textBaseline = 'alphabetic'; x.fillText(String(refused.length), 72, y + 230); y += 300;
+      x.font = '700 58px ' + F; wrap(x, T('человек сегодня не влезли в автобус на остановке'), W - 160).forEach(function(l){ x.fillText(l, 80, y); y += 70; });
+    } else {
+      x.fillStyle = '#fff'; x.font = '800 86px ' + F; x.textBaseline = 'alphabetic';
+      wrap(x, T('Сегодня здесь пока никто не жаловался'), W - 160).forEach(function(l){ x.fillText(l, 80, y + 60); y += 100; }); y += 60;
+    }
+    // stop name on a yellow label
+    x.font = '800 60px ' + F; var nl = wrap(x, QF.stopName(sel), W - 220).slice(0, 2), nh = nl.length * 72 + 44;
+    x.fillStyle = '#FFC629'; rrect(x, 80, y - 10, W - 160, nh, 24); x.fill();
+    x.fillStyle = '#10232B'; nl.forEach(function(l, i){ x.fillText(l, 110, y + 58 + i * 72); }); y += nh + 60;
+    x.fillStyle = '#fff'; x.font = '600 40px ' + F;
+    if(top.length){
+      x.fillText(T('Чаще всего не влезали в:'), 80, y); y += 30;
+      var px = 80; top.forEach(function(r){ var label = '№' + r + ' · ' + byRoute[r]; x.font = '800 40px ' + F; var w = x.measureText(label).width + 44;
+        x.fillStyle = 'rgba(255,255,255,.16)'; rrect(x, px, y, w, 70, 16); x.fill(); x.fillStyle = '#fff'; x.fillText(label, px + 22, y + 49); px += w + 16; });
+      y += 120;
+    }
+    if(wait){ x.font = '600 40px ' + F; x.fillStyle = '#fff'; x.fillText(wait + ' ' + T('ждали автобус больше 25 минут'), 80, y); y += 60; }
+    // footer
+    x.fillStyle = 'rgba(0,0,0,.22)'; x.fillRect(0, H - 170, W, 170);
+    x.fillStyle = '#fff'; x.font = '700 38px ' + F; x.fillText(T('Не влезли в автобус? Отметьте это:'), 80, H - 100);
+    x.fillStyle = '#FFC629'; x.font = '800 42px ' + F; x.fillText(location.host || 'qalaflow.onrender.com', 80, H - 48);
+    if(demo){ // never pass sample data off as real
+      x.save(); x.translate(W - 70, 330); x.rotate(-.12); x.fillStyle = '#FFC629'; x.font = '800 34px ' + F; x.textAlign = 'right';
+      var lb = T('ПРИМЕР ДАННЫХ'), bw = x.measureText(lb).width + 40; rrect(x, -bw, -44, bw, 62, 12); x.fill(); x.fillStyle = '#10232B'; x.fillText(lb, -20, 0); x.restore();
+    }
+    return {canvas:c, n:refused.length};
+  }
+  function shareCard(){
+    var b = $('share'); b.disabled = true;
+    Promise.resolve(document.fonts && document.fonts.load('800 40px Onest')).catch(function(){}).then(function(){
+      var r = drawCard(); b.disabled = false;
+      r.canvas.toBlob(function(blob){
+        var file = new File([blob], 'qalaflow-' + sel.id + '.png', {type:'image/png'}), url = URL.createObjectURL(blob);
+        var text = QF.stopName(sel) + ': ' + (r.n ? r.n + ' ' + QF.t('человек сегодня не влезли в автобус') : QF.t('сегодня отметок о давке нет')) + ' — QalaFlow';
+        var m = document.createElement('div'); m.className = 'modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', QF.t('Поделиться'));
+        m.innerHTML = '<div class="modal-box"><img alt="" src="' + url + '"><div class="row">' +
+          (navigator.canShare && navigator.canShare({files:[file]}) ? '<button class="btn" type="button" data-a="share">' + QF.t('Отправить') + '</button>' : '') +
+          '<a class="btn light" download="qalaflow-' + sel.id + '.png" href="' + url + '">' + QF.t('Скачать картинку') + '</a>' +
+          '<button class="btn light" type="button" data-a="close">' + QF.t('Закрыть') + '</button></div></div>';
+        m.querySelector('img').alt = text;
+        m.onclick = function(e){
+          var a = e.target.closest('[data-a]');
+          if(e.target === m || (a && a.dataset.a === 'close')){ m.remove(); URL.revokeObjectURL(url); }
+          else if(a && a.dataset.a === 'share') navigator.share({files:[file], text:text, url:location.origin + '/map.html#stop=' + sel.id}).catch(function(){});
+        };
+        document.body.appendChild(m);
+      }, 'image/png');
+    });
+  }
 
   // ---------- a stop that OpenStreetMap doesn't have ----------
   function dot(s){

@@ -57,7 +57,7 @@
       head.innerHTML = '<div class="wrap"><a class="logo" href="index.html" aria-label="QalaFlow — на главную"><span class="logo-plate" aria-hidden="true">QF</span><span class="logo-word">Qala<span>Flow</span></span></a><nav class="nav" aria-label="Разделы сайта">' +
         PAGES.map(function(p){ return '<a href="' + p[0] + '"' + (p[0] === here ? ' aria-current="page"' : '') + '>' + p[1] + '</a>'; }).join('') +
         '</nav><span class="head-live" id="headLive"><i></i><span>подключение…</span></span>' +
-        '<div class="head-tools"><div class="lang-menu"><button class="tool-btn" id="langBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Сменить язык">' +
+        '<div class="head-tools"><button class="tool-btn install-btn hidden" id="installBtn" type="button" aria-label="Установить приложение" title="Установить приложение">⤓</button><div class="lang-menu"><button class="tool-btn" id="langBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Сменить язык">' +
         ({ru:'РУС', kk:'ҚАЗ', en:'ENG'})[QF.lang] + ' ▾</button><div class="lang-list hidden" id="langList" role="menu">' +
         [['kk', 'Қазақша'], ['ru', 'Русский'], ['en', 'English']].map(function(l){ return '<button type="button" role="menuitem" data-l="' + l[0] + '" data-noi18n' + (l[0] === QF.lang ? ' aria-current="true"' : '') + '>' + l[1] + '</button>'; }).join('') +
         '</div></div><button class="tool-btn" id="themeBtn" type="button"></button>' +
@@ -79,7 +79,8 @@
       foot.innerHTML = '<div class="wrap foot-grid">' +
         '<div class="foot-brand"><a class="logo" href="index.html"><span class="logo-plate" aria-hidden="true">QF</span><span class="logo-word">Qala<span>Flow</span></span></a>' +
           '<p>Давка на остановках Астаны по отметкам пассажиров: помогает людям сесть свободно, а городу — увидеть, где не хватает автобусов.</p>' +
-          '<div class="foot-badges"><span>Работает офлайн</span><span>ИИ на устройстве</span><span>Қаз · Рус · Eng</span></div></div>' +
+          '<div class="foot-badges"><span>Работает офлайн</span><span>ИИ на устройстве</span><span>Қаз · Рус · Eng</span></div>' +
+          '<p class="foot-install hidden" id="iosInstall">На iPhone: «Поделиться» → «На экран «Домой»», и QalaFlow откроется как приложение.</p></div>' +
         '<div><b>Пассажирам</b><ul>' + L('map.html', 'Карта давки') + L('route.html', 'Без давки') + L('ai.html', 'ИИ-помощник') + '</ul></div>' +
         '<div><b>Городу</b><ul>' + L('city.html', 'Для города') + L('qr.html', 'QR-таблички') + '</ul></div>' +
         '<div><b>Данные</b><ul><li><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">Остановки: участники OpenStreetMap</a></li>' +
@@ -156,7 +157,9 @@
       function add(s, t, isHot, peak){
         var x = r(), type = !isHot ? (x < .8 ? 'free' : 'wait') : peak ? (x < .55 ? 'refused' : x < .85 ? 'wait' : 'free') : (x < .2 ? 'refused' : x < .5 ? 'wait' : 'free');
         var route = type === 'wait' && r() < .5 ? '' : (s.refs && s.refs.length ? pick(s.refs) : pick(ROUTES));
-        out.push({stop:s.id, type:type, route:route, t:Math.round(t), demo:true});
+        var o = {stop:s.id, type:type, route:route, t:Math.round(t), demo:true};
+        if(type === 'refused' && r() < .05) o.access = true;
+        out.push(o);
       }
       for(var dd = DEMO_DAYS; dd >= 0; dd--){
         var day = day0.getTime() - dd * 86400000, we = QF.isWeekend(new Date(day));
@@ -204,7 +207,7 @@
     var pending = localLoad(); if(!pending.length || syncing) return;
     syncing = true;
     Promise.all(pending.map(function(r){
-      return fetch('/api/reports', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({stop:r.stop, type:r.type, route:r.route || ''})})
+      return fetch('/api/reports', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({stop:r.stop, type:r.type, route:r.route || '', access:!!r.access})})
         .then(function(res){ return res.ok || res.status === 400 || res.status === 429; }).catch(function(){ return false; });
     })).then(function(ok){
       localSave(pending.filter(function(r, i){ return !ok[i]; }));
@@ -227,8 +230,8 @@
   QF.stats = function(list){
     var m = {};
     list.forEach(function(r){
-      var s = m[r.stop] || (m[r.stop] = {refused:0, wait:0, free:0, routes:{}, last:0});
-      s[r.type]++; s.last = Math.max(s.last, r.t);
+      var s = m[r.stop] || (m[r.stop] = {refused:0, wait:0, free:0, access:0, routes:{}, last:0});
+      s[r.type]++; s.last = Math.max(s.last, r.t); if(r.access) s.access++;
       if(r.route){ var q = s.routes[r.route] || (s.routes[r.route] = {refused:0, wait:0, free:0}); q[r.type]++; }
     });
     return m;
@@ -246,10 +249,54 @@
     if(!s) return 'отметок нет';
     var p = [];
     if(s.refused) p.push(s.refused + ' не влезли');
+    if(s.access) p.push(s.access + ' с коляской или на костылях');
     if(s.wait) p.push(s.wait + ' ждут >25 мин');
     if(s.free) p.push(s.free + ' сели свободно');
     return p.join(' · ');
   };
+
+  // ---------- Weather in Astana (Open-Meteo, free, no key; only the city's coordinates are sent) ----------
+  var wxP = null;
+  var WX_KIND = function(c){ return c >= 95 ? 'гроза' : (c >= 71 && c <= 77) || c === 85 || c === 86 ? 'снег' : (c >= 61 && c <= 67) || (c >= 80 && c <= 82) ? 'дождь' : c >= 51 && c <= 57 ? 'морось' : c === 45 || c === 48 ? 'туман' : c >= 2 ? 'облачно' : 'ясно'; };
+  QF.weather = function(){
+    return wxP || (wxP = fetch('https://api.open-meteo.com/v1/forecast?latitude=51.13&longitude=71.43&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&timezone=Asia%2FAlmaty')
+      .then(function(r){ if(!r.ok) throw 0; return r.json(); }).then(function(d){
+        var c = d.current, w = {temp:Math.round(c.temperature_2m), feels:Math.round(c.apparent_temperature), wind:Math.round(c.wind_speed_10m), code:c.weather_code};
+        w.kind = WX_KIND(w.code); w.snow = w.kind === 'снег';
+        // How the weather changes crowding: in hard frost nobody lets a bus go by, snow and wind stretch intervals
+        w.note = w.feels <= -25 ? 'Сильный мороз: на остановках никто не пропускает автобус, поэтому давка сильнее обычного. Если можно, выходите раньше.'
+          : w.snow || w.wind >= 40 ? 'Снег и ветер: автобусы задерживаются, интервалы длиннее, на остановках собирается больше людей.'
+          : w.feels <= -15 ? 'Мороз: люди садятся в первый же автобус, в час пик теснее обычного.'
+          : w.kind === 'дождь' ? 'Дождь: больше людей едут на автобусе, в час пик теснее.' : '';
+        w.level = w.feels <= -25 || w.snow || w.wind >= 40 ? 'hard' : w.note ? 'soft' : 'ok';
+        return w;
+      }).catch(function(){ wxP = null; return null; }));
+  };
+  function deg(v){ return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v) + '°'; }
+  QF.deg = deg;
+  QF.weatherHTML = function(w, withNote){
+    if(!w) return '';
+    return '<div class="wx wx-' + w.level + '"><span class="wx-t">' + deg(w.temp) + '</span><span class="wx-d"><b>' + w.kind + '</b>' +
+      '<span><span>ощущается как</span> ' + deg(w.feels) + ', <span>ветер</span> ' + w.wind + ' <span>км/ч</span></span></span></div>' +
+      (withNote && w.note ? '<p class="wx-note">' + w.note + '</p>' : '');
+  };
+
+  // ---------- Install as an app (Android/desktop Chrome offer it; iPhone needs the Share menu) ----------
+  var installEvt = null;
+  window.addEventListener('beforeinstallprompt', function(e){
+    e.preventDefault(); installEvt = e;
+    var b = document.getElementById('installBtn'); if(b) b.classList.remove('hidden');
+  });
+  window.addEventListener('appinstalled', function(){ var b = document.getElementById('installBtn'); if(b) b.classList.add('hidden'); });
+  document.addEventListener('click', function(e){
+    if(!e.target.closest('#installBtn') || !installEvt) return;
+    installEvt.prompt(); installEvt.userChoice.then(function(){ installEvt = null; document.getElementById('installBtn').classList.add('hidden'); });
+  });
+  function iosHint(){
+    var standalone = window.navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+    var ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+    var el = document.getElementById('iosInstall'); if(el && ios && !standalone) el.classList.remove('hidden');
+  }
 
   // ---------- Saved stops ----------
   QF.favs = function(){ try { return JSON.parse(localStorage.getItem('qf_favs') || '[]'); } catch(e){ return []; } };
@@ -429,6 +476,7 @@
 
   // Pages load this script after the header and footer placeholders.
   QF.chrome();
+  iosHint();
   I.start();
   document.documentElement.classList.add('anim');
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function(){ QF.reveal(); }); else QF.reveal();

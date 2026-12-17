@@ -9,7 +9,8 @@ Run:  python3 server.py            -> http://localhost:8000
 API
   GET  /api/reports?hours=3          -> {"now", "reports": [{stop, type, route, t}]}   (up to 7 days)
   GET  /api/history?stops=1,2        -> {"now", "reports": [...]}   all reports for up to 20 stops, 60 days
-  POST /api/reports                  <- {"stop": <osm id>, "type": "refused"|"wait"|"free", "route": "12"}
+  POST /api/reports                  <- {"stop": <osm id>, "type": "refused"|"wait"|"free", "route": "12", "access": true}
+                                        access: a wheelchair user or someone on crutches couldn't board (only with "refused")
   GET  /api/reviews                  -> {"reviews": [...]}   newest first, up to 60
   POST /api/reviews                  <- {"name": "Айгерим", "role": "passenger"|"city", "text": "..."}
   GET  /api/stops                    -> {"stops": [{id, lat, lon, name, t}]}   stops added by passengers
@@ -142,6 +143,7 @@ def stop_near(lat, lon, metres):
 
 
 class Handler(SimpleHTTPRequestHandler):
+    extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".webmanifest": "application/manifest+json"}
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=ROOT, **kw)
 
@@ -233,9 +235,12 @@ class Handler(SimpleHTTPRequestHandler):
             if route and not re.fullmatch(r"[0-9]{1,3}[А-Яа-яA-Za-z]?", route):
                 return self.send_json(400, {"error": "Номер маршрута: до трёх цифр и, при необходимости, буква"})
             with lock:
-                if self.throttle(("r", self.client(), stop, kind, route)):
+                access = kind == "refused" and data.get("access") is True
+                if self.throttle(("r", self.client(), stop, kind, route, access)):
                     return self.send_json(429, {"error": "Вы уже отправили такую отметку минуту назад"})
                 item = {"stop": stop, "type": kind, "route": route, "t": now_ms()}
+                if access:
+                    item["access"] = True
                 reports.append(item)
                 reports[:] = [r for r in reports if item["t"] - r["t"] < KEEP_REPORTS_MS]
                 store.add("report", item, reports)
