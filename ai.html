@@ -114,7 +114,7 @@ body{overflow:hidden}
     <form class="composer" id="form">
       <div class="bar">
         <textarea id="input" rows="1" placeholder="Спросите про давку на остановке…" aria-label="Ваш вопрос"></textarea>
-        <button class="send" id="send" type="submit" aria-label="Отправить">↑</button>
+        <button class="send" id="send" type="submit" aria-label="Отправить"></button>
       </div>
       <div class="hint"><span>ИИ работает на вашем устройстве и может ошибаться. Он отвечает только по отметкам пассажиров QalaFlow.</span><span>Enter — отправить, Shift+Enter — новая строка</span></div>
     </form>
@@ -126,7 +126,7 @@ body{overflow:hidden}
         <button type="button" data-k="fast" aria-pressed="true"><b>Быстрый</b><span>≈1 ГБ · для телефонов</span></button>
         <button type="button" data-k="smart" aria-pressed="false"><b>Точнее</b><span>≈1,8 ГБ · для компьютеров</span></button>
       </div>
-      <div class="dev-ok hidden" id="devOk">✓ <span>ИИ загружен и работает без интернета</span></div>
+      <div class="dev-ok hidden" id="devOk"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>ИИ загружен и работает без интернета</span></div>
       <button class="btn" id="loadAI" type="button">Загрузить ИИ на устройство</button>
       <div class="prog hidden" id="prog"><div class="track"><i id="progBar"></i></div><p class="small muted" id="progText"></p></div>
       <p class="small muted" id="devNote">Нейросеть скачивается в браузер один раз. Потом ИИ работает прямо на вашем устройстве, даже без интернета, и ничего не отправляет на сервер.</p>
@@ -201,7 +201,7 @@ body{overflow:hidden}
         if(cached || QFAI.engine) return;
         var b = bubble('assistant', '<div class="load-card" id="inlineLoad"><p>' + QF.esc(QF.t('Чтобы я заработал на этом устройстве, загрузите нейросеть. Это нужно один раз, около 1 ГБ, лучше по Wi-Fi.')) + '</p>' +
           '<button class="btn" type="button">' + QF.esc(QF.t('Загрузить ИИ на устройство')) + '</button></div>');
-        b.querySelector('button').onclick = function(){ this.disabled = true; this.textContent = QF.t('загружаю ИИ') + '…'; loadModel().then(function(){ var el = document.getElementById('inlineLoad'); if(el && QFAI.engine) el.innerHTML = '<p>' + QF.esc(QF.t('ИИ загружен и работает без интернета')) + ' ✓</p>'; }); };
+        b.querySelector('button').onclick = function(){ this.disabled = true; this.textContent = QF.t('загружаю ИИ') + '…'; loadModel().then(function(){ var el = document.getElementById('inlineLoad'); if(el && QFAI.engine) el.innerHTML = '<p>' + QF.esc(QF.t('ИИ загружен и работает без интернета')) + '</p>'; }); };
       });
     });
   }
@@ -216,9 +216,10 @@ body{overflow:hidden}
     if(pts.length) map.fitBounds(pts, {padding:[40, 40], maxZoom:16});
   }
 
+  $('send').innerHTML = QF.icon('up', 20);
   function setBusy(on){
     streaming = on; var b = $('send');
-    b.classList.toggle('stop', on); b.textContent = on ? '■' : '↑';
+    b.classList.toggle('stop', on); b.innerHTML = QF.icon(on ? 'stop' : 'up', 20);
     b.setAttribute('aria-label', QF.t(on ? 'Остановить' : 'Отправить'));
   }
 

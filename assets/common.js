@@ -21,9 +21,24 @@
     try { localStorage.setItem('qf_theme', t); } catch(e){}
     var b = document.getElementById('themeBtn'); if(b) paintThemeBtn(b);
   };
+  // Line icons drawn with SVG, so every phone shows the same thing instead of its own emoji
+  var ICON = {
+    sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/>',
+    moon:'<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+    menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',
+    close:'<path d="M6 6l12 12M18 6L6 18"/>',
+    install:'<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14"/>',
+    down:'<path d="M7 10l5 5 5-5"/>',
+    check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    up:'<path d="M12 19V5M6 11l6-6 6 6"/>',
+    stop:'<rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" stroke="none"/>'
+  };
+  QF.icon = function(name, size){
+    return '<svg class="ico" viewBox="0 0 24 24" width="' + (size || 18) + '" height="' + (size || 18) + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[name] + '</svg>';
+  };
   function paintThemeBtn(b){
     var dark = QF.theme() === 'dark';
-    b.textContent = dark ? '☀' : '☾';
+    b.innerHTML = QF.icon(dark ? 'sun' : 'moon');
     b.setAttribute('aria-label', QF.t(dark ? 'Светлая тема' : 'Тёмная тема'));
     b.title = b.getAttribute('aria-label');
   }
@@ -57,14 +72,14 @@
       head.innerHTML = '<div class="wrap"><a class="logo" href="index.html" aria-label="QalaFlow — на главную"><span class="logo-plate" aria-hidden="true">QF</span><span class="logo-word">Qala<span>Flow</span></span></a><nav class="nav" aria-label="Разделы сайта">' +
         PAGES.map(function(p){ return '<a href="' + p[0] + '"' + (p[0] === here ? ' aria-current="page"' : '') + '>' + p[1] + '</a>'; }).join('') +
         '</nav><span class="head-live" id="headLive"><i></i><span>подключение…</span></span>' +
-        '<div class="head-tools"><button class="tool-btn install-btn hidden" id="installBtn" type="button" aria-label="Установить приложение" title="Установить приложение">⤓</button><div class="lang-menu"><button class="tool-btn" id="langBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Сменить язык">' +
-        ({ru:'РУС', kk:'ҚАЗ', en:'ENG'})[QF.lang] + ' ▾</button><div class="lang-list hidden" id="langList" role="menu">' +
+        '<div class="head-tools"><button class="tool-btn install-btn hidden" id="installBtn" type="button" aria-label="Установить приложение" title="Установить приложение">' + QF.icon('install') + '</button><div class="lang-menu"><button class="tool-btn" id="langBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Сменить язык">' +
+        ({ru:'РУС', kk:'ҚАЗ', en:'ENG'})[QF.lang] + QF.icon('down', 14) + '</button><div class="lang-list hidden" id="langList" role="menu">' +
         [['kk', 'Қазақша'], ['ru', 'Русский'], ['en', 'English']].map(function(l){ return '<button type="button" role="menuitem" data-l="' + l[0] + '" data-noi18n' + (l[0] === QF.lang ? ' aria-current="true"' : '') + '>' + l[1] + '</button>'; }).join('') +
         '</div></div><button class="tool-btn" id="themeBtn" type="button"></button>' +
-        '<button class="tool-btn burger" id="burger" type="button" aria-label="Меню" aria-expanded="false">☰</button></div></div>';
+        '<button class="tool-btn burger" id="burger" type="button" aria-label="Меню" aria-expanded="false">' + QF.icon('menu', 20) + '</button></div></div>';
       var bg = document.getElementById('burger');
-      bg.onclick = function(e){ e.stopPropagation(); var open = head.classList.toggle('open'); bg.setAttribute('aria-expanded', open); bg.textContent = open ? '✕' : '☰'; };
-      document.addEventListener('click', function(e){ if(!e.target.closest('.nav') && head.classList.contains('open')){ head.classList.remove('open'); bg.setAttribute('aria-expanded', 'false'); bg.textContent = '☰'; } });
+      bg.onclick = function(e){ e.stopPropagation(); var open = head.classList.toggle('open'); bg.setAttribute('aria-expanded', open); bg.innerHTML = QF.icon(open ? 'close' : 'menu', 20); };
+      document.addEventListener('click', function(e){ if(!e.target.closest('.nav') && head.classList.contains('open')){ head.classList.remove('open'); bg.setAttribute('aria-expanded', 'false'); bg.innerHTML = QF.icon('menu', 20); } });
       var lb = document.getElementById('langBtn'), ll = document.getElementById('langList');
       lb.onclick = function(e){ e.stopPropagation(); var open = ll.classList.toggle('hidden') === false; lb.setAttribute('aria-expanded', open); };
       ll.onclick = function(e){ var b = e.target.closest('button[data-l]'); if(b && b.dataset.l !== QF.lang) I.set(b.dataset.l); };

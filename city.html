@@ -208,7 +208,7 @@
       var s = D.byId[r.stop] || {};
       return [new Date(r.t).toLocaleString(QF.locale), QF.stopName(s), r.stop, s.lat, s.lon, QF.t(T[r.type]), r.route || ''];
     }));
-    var csv = '﻿' + rows.map(function(row){ return row.map(function(c){ return '"' + String(c == null ? '' : c).replace(/"/g, '""') + '"'; }).join(';'); }).join('\n');
+    var csv = '' + rows.map(function(row){ return row.map(function(c){ return '"' + String(c == null ? '' : c).replace(/"/g, '""') + '"'; }).join(';'); }).join('\n');
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'}));
     a.download = 'qalaflow-otmetki-' + new Date().toISOString().slice(0, 10) + '.csv'; document.body.appendChild(a); a.click(); a.remove();
   };
